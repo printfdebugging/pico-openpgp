@@ -40,6 +40,7 @@ jobs:
     - name: Build in container
       run: ./tests/build-in-docker.sh
     - name: Validate Vault test secrets
+      if: github.event_name != 'pull_request'
       env:
         PICO_OPENPGP_VAULT_ENROLLMENT_JSON: ${{ secrets.PICO_OPENPGP_VAULT_ENROLLMENT_JSON }}
         PICO_OPENPGP_VAULT_PASSPHRASE: ${{ secrets.PICO_OPENPGP_VAULT_PASSPHRASE }}
