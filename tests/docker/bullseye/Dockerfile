@@ -18,6 +18,7 @@ RUN apt install -y libccid \
     make \
     build-essential \
     opensc \
+    gnupg \
     python3 \
     python3-pip \
     swig \
