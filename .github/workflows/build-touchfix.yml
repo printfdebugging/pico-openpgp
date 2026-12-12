@@ -26,6 +26,11 @@ jobs:
           git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk "$GITHUB_WORKSPACE/../pico-sdk"
           git -C "$GITHUB_WORKSPACE/../pico-sdk" submodule update --init
 
+      - name: Apply patches
+        run: |
+          for p in patches/openpgp/*.patch; do git apply "$p"; done
+          for p in patches/sdk/*.patch; do git -C pico-keys-sdk apply "../$p"; done
+
       - name: Build ${{ matrix.board }}
         run: |
           mkdir build && cd build

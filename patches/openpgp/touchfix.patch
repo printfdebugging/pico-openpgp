@@ -1,0 +1,55 @@
+commit 10ed9e4d5da91e0f0e9fa54e1089ea687c40ac3d
+Author: Sahil Gautam <printfdebugging@gmail.com>
+Date:   Sun Dec 13 02:53:17 2026 +0530
+
+    openpgp: pass a real timeout to the UIF button wait
+    
+    wait_button_pressed_fid() and piv_button_wait() queued a bare
+    EV_PRESS_BUTTON, i.e. a zero timeout. pico-keys-sdk treats a zero
+    timeout (without force_button_wait) as "button already pressed", so
+    operations with UIF enabled completed without any press.
+    
+    Use the commissioned timeout (button_timeout_seconds()) and fall back
+    to 15 seconds when none is set, so UIF actually requires a press.
+
+diff --git a/src/openpgp/openpgp.c b/src/openpgp/openpgp.c
+index 4eb7a58..aced7fe 100644
+--- a/src/openpgp/openpgp.c
++++ b/src/openpgp/openpgp.c
+@@ -21,6 +21,7 @@
+ #define MBEDTLS_ALLOW_PRIVATE_ACCESS
+ #endif
+ #include "openpgp.h"
++#include "button.h"
+ #include "key_container.h"
+ #include "serial.h"
+ #include "version.h"
+@@ -302,7 +303,9 @@ int openpgp_process_apdu(void);
+ extern uint32_t board_button_read(void);
+ 
+ bool wait_button_pressed_fid(uint16_t fid) {
+-    uint32_t val = EV_PRESS_BUTTON;
++    /* touchfix: pass a real timeout; a zero timeout makes the SDK skip the wait */
++    uint32_t to = button_timeout_seconds();
++    uint32_t val = EV_PRESS_BUTTON_WITH_TIMEOUT(to ? to : 15);
+ #ifndef ENABLE_EMULATION
+     file_t *ef = file_search_by_fid(fid, NULL, SPECIFY_ANY);
+     if (ef && ef->data && file_get_data(ef)[0] > 0) {
+diff --git a/src/openpgp/piv.c b/src/openpgp/piv.c
+index 793ba60..4613e5a 100644
+--- a/src/openpgp/piv.c
++++ b/src/openpgp/piv.c
+@@ -38,10 +38,12 @@
+ #include "openpgp.h"
+ #include "usb.h"
+ #include "piv.h"
++#include "button.h"
+ 
+ #ifndef ENABLE_EMULATION
+ bool piv_button_wait(void) {
+-    uint32_t event = EV_PRESS_BUTTON;
++    uint32_t to = button_timeout_seconds();
++    uint32_t event = EV_PRESS_BUTTON_WITH_TIMEOUT(to ? to : 15);
+     queue_add_blocking(&card_to_usb_q, &event);
+     do {
+         queue_remove_blocking(&usb_to_card_q, &event);
