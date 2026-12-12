@@ -1,0 +1,42 @@
+name: build-touchfix
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        board: [pico, pico2]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib
+
+      - name: Pico SDK 2.2.0 (same as upstream CI)
+        run: |
+          git clone --depth 1 --branch 2.2.0 https://github.com/raspberrypi/pico-sdk "$GITHUB_WORKSPACE/../pico-sdk"
+          git -C "$GITHUB_WORKSPACE/../pico-sdk" submodule update --init
+
+      - name: Build ${{ matrix.board }}
+        run: |
+          mkdir build && cd build
+          cmake .. -DPICO_BOARD=${{ matrix.board }} -DPICO_SDK_PATH="$GITHUB_WORKSPACE/../pico-sdk"
+          make -j"$(nproc)"
+          mv pico_openpgp.uf2 "../pico_openpgp_${{ matrix.board }}-touchfix.uf2"
+          cd .. && sha256sum *.uf2 | tee "pico_openpgp_${{ matrix.board }}-touchfix.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-${{ matrix.board }}
+          path: |
+            *.uf2
+            *.sha256
