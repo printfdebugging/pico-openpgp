@@ -106,6 +106,16 @@ int cmd_keypair_gen(void) {
                 return SW_EXEC_ERROR();
             }
         }
+#ifdef ENABLE_PQC
+        else if (algo[0] == ALGO_MLDSA65_ED25519 || algo[0] == ALGO_MLKEM768_X25519) {
+            size_t public_size = 0;
+            r = openpgp_pqc_generate(algo[0], fid, res_APDU, OPENPGP_MAX_RESPONSE_SIZE, &public_size);
+            if (r != PICOKEYS_OK) {
+                return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
+            }
+            res_APDU_size = (uint16_t)public_size;
+        }
+#endif
         else {
             return SW_FUNC_NOT_SUPPORTED();
         }

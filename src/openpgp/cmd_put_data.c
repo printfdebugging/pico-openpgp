@@ -74,6 +74,13 @@ int cmd_put_data(void) {
     if (is_algorithm_attr && apdu.nc > 0 && !openpgp_algorithm_attr_supported(apdu.data, apdu.nc)) {
         return SW_WRONG_DATA();
     }
+#ifdef ENABLE_PQC
+    if (is_algorithm_attr && apdu.nc == 1 &&
+        ((apdu.data[0] == ALGO_MLDSA65_ED25519 && requested_fid != EF_ALGO_SIG && requested_fid != EF_ALGO_AUT) ||
+         (apdu.data[0] == ALGO_MLKEM768_X25519 && requested_fid != EF_ALGO_DEC))) {
+        return SW_WRONG_DATA();
+    }
+#endif
     if (fid == EF_CH_NAME && apdu.nc > 39u) {
         return SW_WRONG_DATA();
     }

@@ -339,7 +339,7 @@ class OpenPGP_Card(object):
             sw = r[-2:]
             r = r[0:-2]
             if sw[0] == 0x61:
-                return self.cmd_get_response(sw[1])
+                return r + self.cmd_get_response(sw[1])
             elif sw[0] == 0x90 and sw[1] == 0x00:
                 return r
             else:
@@ -381,7 +381,7 @@ class OpenPGP_Card(object):
         sw = r[-2:]
         r = r[0:-2]
         if sw[0] == 0x61:
-            return self.cmd_get_response(sw[1])
+            return r + self.cmd_get_response(sw[1])
         elif sw[0] == 0x90 and sw[1] == 0x00:
             return r
         else:
@@ -428,7 +428,7 @@ class OpenPGP_Card(object):
         sw = r[-2:]
         r = r[0:-2]
         if sw[0] == 0x61:
-            pk = self.cmd_get_response(sw[1])
+            pk = r + self.cmd_get_response(sw[1])
         elif sw[0] == 0x90 and sw[1] == 0x00:
             pk = r
         else:

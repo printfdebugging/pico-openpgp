@@ -62,7 +62,7 @@ int cmd_import_data(void) {
         return SW_WRONG_DATA();
     }
     uint16_t tgl = 0;
-    if (!tag_len(&start, apdu_end, &tgl) || (size_t)(apdu_end - start) < tgl) {
+    if (!tag_len(&start, apdu_end, &tgl) || (size_t)(apdu_end - start) != tgl) {
         return SW_WRONG_DATA();
     }
     uint8_t *outer_end = start + tgl;
@@ -95,14 +95,24 @@ int cmd_import_data(void) {
     if (!tag_len(&start, outer_end, &tgl) || (size_t)(outer_end - start) < tgl) {
         return SW_WRONG_DATA();
     }
-    uint8_t *end = start + tgl, *p[9] = { 0 };
-    uint16_t len[9] = { 0 };
+    uint8_t *end = start + tgl, *p[10] = { 0 };
+    uint16_t len[10] = { 0 };
+    bool present[10] = { false };
+    uint8_t field_order[10] = { 0 };
+    size_t field_count = 0;
     while (start < end) {
         uint8_t tag = *start++;
-        if ((tag >= 0x91 && tag <= 0x97) || tag == 0x99) {
-            if (!tag_len(&start, end, &len[tag - 0x91])) {
+        bool supported_tag = (tag >= 0x91 && tag <= 0x97) || tag == 0x99;
+#ifdef ENABLE_PQC
+        supported_tag = supported_tag || tag == 0x9A;
+#endif
+        if (supported_tag) {
+            uint8_t index = tag - 0x91;
+            if (present[index] || field_count >= sizeof(field_order) || !tag_len(&start, end, &len[index])) {
                 return SW_WRONG_DATA();
             }
+            present[index] = true;
+            field_order[field_count++] = index;
         }
         else {
             return SW_WRONG_DATA();
@@ -115,8 +125,8 @@ int cmd_import_data(void) {
         return SW_WRONG_DATA();
     }
     end = start + tgl;
-    for (int t = 0; start < end && t < 9; t++) {
-        if (len[t] > 0) {
+    for (int t = 0; start < end && t < 10; t++) {
+        if (present[t]) {
             if ((size_t)(end - start) < len[t]) {
                 return SW_WRONG_DATA();
             }
@@ -124,7 +134,7 @@ int cmd_import_data(void) {
             start += len[t];
         }
     }
-    if (start != end) {
+    if (start != end || end != outer_end) {
         return SW_WRONG_DATA();
     }
 
@@ -196,6 +206,26 @@ int cmd_import_data(void) {
             return SW_EXEC_ERROR();
         }
     }
+#ifdef ENABLE_PQC
+    else if (algo[0] == ALGO_MLDSA65_ED25519 || algo[0] == ALGO_MLKEM768_X25519) {
+        bool is_mldsa = algo[0] == ALGO_MLDSA65_ED25519;
+        if (field_count != 2 || field_order[0] != 1 || field_order[1] != 9 || !present[1] || !present[9] || len[1] != 32 || (is_mldsa ? len[9] != 32 : len[9] != 64)) {
+            return SW_WRONG_DATA();
+        }
+        for (size_t i = 0; i < sizeof(present) / sizeof(present[0]); i++) {
+            if (i != 1 && i != 9 && present[i]) {
+                return SW_WRONG_DATA();
+            }
+        }
+        if ((is_mldsa && fid != EF_PK_SIG && fid != EF_PK_AUT) || (!is_mldsa && fid != EF_PK_DEC)) {
+            return SW_WRONG_DATA();
+        }
+        r = openpgp_pqc_import(algo[0], fid, p[1], len[1], p[9], len[9]);
+        if (r != PICOKEYS_OK) {
+            return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
+        }
+    }
+#endif
     else if (algo[0] == ALGO_ECDSA || algo[0] == ALGO_ECDH || algo[0] == ALGO_EDDSA) {
         mbedtls_ecp_keypair ecdsa;
         if (p[1] == NULL || len[1] == 0) {

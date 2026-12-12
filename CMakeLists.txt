@@ -20,6 +20,14 @@ cmake_minimum_required(VERSION 3.13)
 option(OPENPGP_TEST_INIT_LEGACY_PIN "Bootstrap legacy PIN/DEK format for migration tests" OFF)
 option(ENABLE_ADMINLESS_MODE "Enable the non-standard Gnuk-compatible admin-less PIN mode" ON)
 
+if(ENABLE_PQC AND NOT ENABLE_EDDSA)
+    set(ENABLE_EDDSA ON CACHE BOOL "Enable/disable EdDSA support" FORCE)
+endif()
+
+if(ENABLE_PQC)
+    add_compile_definitions(USB_BUFFER_SIZE=4115)
+endif()
+
 set(USB_VID 0x2E8A)
 set(USB_PID 0x10FF)
 
@@ -101,6 +109,10 @@ list(APPEND SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/openpgp/defs.c
 )
 
+if(ENABLE_PQC)
+    list(APPEND SOURCES ${CMAKE_CURRENT_LIST_DIR}/src/openpgp/openpgp_pqc.c)
+endif()
+
 SET_VERSION(ver_major ver_minor "${CMAKE_CURRENT_LIST_DIR}/src/openpgp/version.h")
 
 if(ESP_PLATFORM)
@@ -173,6 +185,9 @@ if(NOT ESP_PLATFORM)
         endif()
 
         target_link_libraries(pico_openpgp PRIVATE picokeys_sdk mbedtls)
+        if(ENABLE_PQC)
+            target_link_libraries(pico_openpgp PRIVATE mldsa65 mldsa44)
+        endif()
         if(NOT MSVC)
             target_link_libraries(pico_openpgp PRIVATE pthread m)
         endif()

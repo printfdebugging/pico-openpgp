@@ -62,6 +62,10 @@ extern int pin_check_verifier(const file_t *pin, const uint8_t *data, size_t len
 #define ALGO_AES_128    0x71
 #define ALGO_AES_192    0x72
 #define ALGO_AES_256    0x74
+#ifdef ENABLE_PQC
+#define ALGO_MLDSA65_ED25519 30
+#define ALGO_MLKEM768_X25519 35
+#endif
 
 extern void select_file(file_t *pe);
 extern int parse_do(uint16_t *fids, int mode);
@@ -122,6 +126,17 @@ int cmd_piv_vault(void);
 
 #define OPENPGP_MAX_ALGORITHM_ATTR_SIZE 16u
 #define OPENPGP_MAX_OBJECT_SIZE         2048u
+#if defined(ENABLE_PQC)
+#define OPENPGP_MAX_RESPONSE_SIZE       4096u
+#else
 #define OPENPGP_MAX_RESPONSE_SIZE       2048u
+#endif
+
+#ifdef ENABLE_PQC
+extern int openpgp_pqc_generate(uint8_t algorithm, uint16_t key_fid, uint8_t *response, size_t response_capacity, size_t *response_size);
+extern int openpgp_pqc_import(uint8_t algorithm, uint16_t key_fid, const uint8_t *classical_private, size_t classical_private_size, const uint8_t *pqc_seed, size_t pqc_seed_size);
+extern int openpgp_pqc_sign(uint16_t key_fid, const uint8_t *data, size_t data_len, uint8_t *response, size_t response_capacity, size_t *response_size);
+extern int openpgp_pqc_decapsulate(uint16_t key_fid, const uint8_t *data, size_t data_len, uint8_t *response, size_t response_capacity, size_t *response_size);
+#endif
 
 #endif

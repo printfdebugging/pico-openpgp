@@ -365,6 +365,13 @@ const uint8_t algorithm_attr_ed448[] = {
 };
 #endif
 
+#if defined(ENABLE_PQC)
+#if defined(MBEDTLS_EDDSA_C)
+const uint8_t algorithm_attr_mldsa65_ed25519[] = { 1, ALGO_MLDSA65_ED25519 };
+#endif
+const uint8_t algorithm_attr_mlkem768_x25519[] = { 1, ALGO_MLKEM768_X25519 };
+#endif
+
 int parse_algo(const uint8_t *algo, uint16_t tag) {
     res_APDU[res_APDU_size++] = tag & 0xff;
     memcpy(res_APDU + res_APDU_size, algo, algo[0] + 1);
@@ -395,6 +402,9 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_ed25519, EF_ALGO_SIG);
         datalen += parse_algo(algorithm_attr_ed448, EF_ALGO_SIG);
 #endif
+#if defined(ENABLE_PQC) && defined(MBEDTLS_EDDSA_C)
+        datalen += parse_algo(algorithm_attr_mldsa65_ed25519, EF_ALGO_SIG);
+#endif
 
         datalen += parse_algo(algorithm_attr_rsa1k, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_DEC);
@@ -409,6 +419,9 @@ int parse_algoinfo(const file_t *f, int mode) {
         datalen += parse_algo(algorithm_attr_bp512r1, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_cv25519, EF_ALGO_DEC);
         datalen += parse_algo(algorithm_attr_x448, EF_ALGO_DEC);
+#ifdef ENABLE_PQC
+        datalen += parse_algo(algorithm_attr_mlkem768_x25519, EF_ALGO_DEC);
+#endif
 
         datalen += parse_algo(algorithm_attr_rsa1k, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_rsa2k, EF_ALGO_AUT);
@@ -424,6 +437,9 @@ int parse_algoinfo(const file_t *f, int mode) {
 #ifdef MBEDTLS_EDDSA_C
         datalen += parse_algo(algorithm_attr_ed25519, EF_ALGO_AUT);
         datalen += parse_algo(algorithm_attr_ed448, EF_ALGO_AUT);
+#endif
+#if defined(ENABLE_PQC) && defined(MBEDTLS_EDDSA_C)
+        datalen += parse_algo(algorithm_attr_mldsa65_ed25519, EF_ALGO_AUT);
 #endif
         uint16_t lpdif = res_APDU + res_APDU_size - lp - 2;
         *lp++ = lpdif >> 8;

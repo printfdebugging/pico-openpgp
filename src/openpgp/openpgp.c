@@ -1798,9 +1798,19 @@ mbedtls_ecp_group_id get_ec_group_id_from_attr(const uint8_t *algo, size_t algo_
 }
 
 bool openpgp_algorithm_attr_supported(const uint8_t *algo, size_t algo_len) {
-    if (!algo || algo_len < 2 || algo_len > OPENPGP_MAX_ALGORITHM_ATTR_SIZE) {
+    if (!algo || algo_len == 0 || algo_len > OPENPGP_MAX_ALGORITHM_ATTR_SIZE) {
         return false;
     }
+#ifdef ENABLE_PQC
+    if (algo_len == 1 && algo[0] == ALGO_MLKEM768_X25519) {
+        return true;
+    }
+#if defined(MBEDTLS_EDDSA_C)
+    if (algo_len == 1 && algo[0] == ALGO_MLDSA65_ED25519) {
+        return true;
+    }
+#endif
+#endif
     if (algo[0] == ALGO_RSA) {
         uint16_t modulus_bits;
         if (algo_len != 6 || algo[3] != 0 || algo[4] != 0x20 || algo[5] != 0) {

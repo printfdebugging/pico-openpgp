@@ -243,6 +243,28 @@ int cmd_pso(void) {
             mbedtls_ecdh_free(&ctx);
         }
     }
+#ifdef ENABLE_PQC
+    else if (algo[0] == ALGO_MLDSA65_ED25519 && P1(apdu) == 0x9E && P2(apdu) == 0x9A) {
+        size_t response_size = 0;
+        r = openpgp_pqc_sign(pk_fid, apdu.data, apdu.nc, res_APDU, OPENPGP_MAX_RESPONSE_SIZE, &response_size);
+        if (r != PICOKEYS_OK) {
+            return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
+        }
+        res_APDU_size = (uint16_t)response_size;
+        inc_sig_count();
+    }
+    else if (algo[0] == ALGO_MLKEM768_X25519 && P1(apdu) == 0x80 && P2(apdu) == 0x86) {
+        size_t response_size = 0;
+        r = openpgp_pqc_decapsulate(pk_fid, apdu.data, apdu.nc, res_APDU, OPENPGP_MAX_RESPONSE_SIZE, &response_size);
+        if (r != PICOKEYS_OK) {
+            return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
+        }
+        res_APDU_size = (uint16_t)response_size;
+    }
+#endif
+    else {
+        return SW_FUNC_NOT_SUPPORTED();
+    }
     signal_private_key_use(uif_fid);
     return SW_OK();
 }

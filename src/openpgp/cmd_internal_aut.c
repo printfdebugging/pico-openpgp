@@ -78,6 +78,19 @@ int cmd_internal_aut(void) {
         }
         res_APDU_size = olen;
     }
+#ifdef ENABLE_PQC
+    else if (algo[0] == ALGO_MLDSA65_ED25519) {
+        size_t response_size = 0;
+        r = openpgp_pqc_sign(pk_aut, apdu.data, apdu.nc, res_APDU, OPENPGP_MAX_RESPONSE_SIZE, &response_size);
+        if (r != PICOKEYS_OK) {
+            return r == PICOKEYS_WRONG_DATA ? SW_WRONG_DATA() : SW_EXEC_ERROR();
+        }
+        res_APDU_size = (uint16_t)response_size;
+    }
+#endif
+    else {
+        return SW_FUNC_NOT_SUPPORTED();
+    }
     signal_private_key_use(uif_fid);
     return SW_OK();
 }
